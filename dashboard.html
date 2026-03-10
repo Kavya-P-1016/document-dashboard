@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document & Expiry Dashboard</title>
+    <style>
+        :root {
+            --bg-primary: #0f0f0f;
+            --bg-secondary: #1a1a1a;
+            --bg-card: #242424;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0a0;
+            --accent: #3b82f6;
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --urgent: #ef4444;
+            --expired: #6b7280;
+            --border: #333;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+        }
+
+        /* Header */
+        .header {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            padding: 1.5rem 2rem;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+
+        /* Alert Banner */
+        .alert-banner {
+            background: var(--urgent);
+            color: white;
+            padding: 1rem 2rem;
+            display: none;
+        }
+        .last-updated {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-top: 0.5rem;
+        }
+
+        .alert-banner.show {
+            display: block;
+        }
+
+        /* Stats Bar */
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            padding: 1.5rem 2rem;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .stat-card {
+            background: var(--bg-card);
+            padding: 1.25rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.25rem;
+        }
+
+        .stat-label {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+
+        .stat-value.urgent { color: var(--urgent); }
+        .stat-value.expiring { color: var(--warning); }
+        .stat-value.expired { color: var(--expired); }
+        .stat-value.active { color: var(--success); }
+
+        /* Navigation Tabs */
+        .nav-tabs {
+            display: flex;
+            gap: 0.5rem;
+            padding: 1rem 2rem;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            overflow-x: auto;
+        }
+
+        .nav-tab {
+            padding: 0.75rem 1.5rem;
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.875rem;
+            font-weight: 500;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .nav-tab:hover {
+            background: var(--bg-card);
+            color: var(--text-primary);
+        }
+
+        .nav-tab.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+        }
+
+        /* Main Content */
+        .main-content {
+            padding: 2rem;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        /* Section Titles */
+        .section-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .section-title .count {
+            background: var(--bg-card);
+            padding: 0.25rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        /* Document Grid */
+        .doc-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .doc-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            transition: transform 0.2s, border-color 0.2s;
+        }
+
+        .doc-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--accent);
+        }
+
+        .doc-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 1rem;
+        }
+
+        .doc-name {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .doc-category {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .status-badge {
+            padding: 0.375rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .status-badge.active { background: rgba(34, 197, 94, 0.2); color: var(--success); }
+        .status-badge.expiring { background: rgba(245, 158, 11, 0.2); color: var(--warning); }
+        .status-badge.urgent { background: rgba(239, 68, 68, 0.2); color: var(--urgent); }
+        .status-badge.expired { background: rgba(107, 116, 128, 0.2); color: var(--expired); }
+
+        .doc-details {
+            margin-bottom: 1.5rem;
+        }
+
+        .doc-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.875rem;
+        }
+
+        .doc-row:last-child {
+            border-bottom: none;
+        }
+
+        .doc-label {
+            color: var(--text-secondary);
+        }
+
+        .doc-value {
+            text-align: right;
+            font-weight: 500;
+        }
+
+        .doc-value.expiry-urgent { color: var(--urgent); }
+        .doc-value.expiry-warning { color: var(--warning); }
+
+        .doc-actions {
+            display: flex;
+            gap: 0.75rem;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 0.75rem 1rem;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            text-decoration: none;
+            text-align: center;
+            transition: all 0.2s;
+            border: none;
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #2563eb;
+        }
+
+        .btn-secondary {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: var(--bg-card);
+        }
+
+        /* Timeline View */
+        .timeline {
+            position: relative;
+            padding-left: 2rem;
+        }
+
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 0.5rem;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: var(--border);
+        }
+
+        .timeline-item {
+            position: relative;
+            padding-bottom: 2rem;
+        }
+
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -2rem;
+            top: 0.25rem;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--accent);
+        }
+
+        .timeline-item.urgent::before { background: var(--urgent); }
+        .timeline-item.expiring::before { background: var(--warning); }
+        .timeline-item.expired::before { background: var(--expired); }
+
+        .timeline-date {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.25rem;
+        }
+
+        .timeline-title {
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .timeline-meta {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        /* Premium Table */
+        .premium-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+
+        .premium-table th,
+        .premium-table td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .premium-table th {
+            color: var(--text-secondary);
+            font-weight: 500;
+            font-size: 0.875rem;
+            text-transform: uppercase;
+        }
+
+        .premium-table td {
+            font-size: 0.9375rem;
+        }
+
+        .premium-total {
+            font-weight: 600;
+            color: var(--accent);
+        }
+
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: var(--text-secondary);
+        }
+
+        .empty-state h3 {
+            font-size: 1.25rem;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        /* Loading */
+        .loading {
+            text-align: center;
+            padding: 4rem;
+            color: var(--text-secondary);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .header, .stats-bar, .nav-tabs, .main-content {
+                padding-left: 1rem;
+                padding-right: 1rem;
+            }
+
+            .doc-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .stats-bar {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Alert Banner -->
+    <div class="alert-banner" id="alertBanner"></div>
+
+    <!-- Header -->
+    <header class="header">
+        <h1>📄 Document & Expiry Dashboard</h1>
+        <p>Track all your insurance policies, vehicle documents, and compliance records</p>
+        <p class="last-updated">Last updated: <span id="lastUpdated">Loading...</span></p>
+    </header>
+
+    <!-- Stats Bar -->
+    <div class="stats-bar" id="statsBar">
+        <div class="stat-card">
+            <div class="stat-value active" id="statTotal">-</div>
+            <div class="stat-label">Total Documents</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value expiring" id="statExpiring">-</div>
+            <div class="stat-label">Expiring in 30 Days</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value urgent" id="statUrgent">-</div>
+            <div class="stat-label">Urgent (&lt;7 days)</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value expired" id="statExpired">-</div>
+            <div class="stat-label">Expired</div>
+        </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="nav-tabs">
+        <button class="nav-tab active" data-view="overview">Overview</button>
+        <button class="nav-tab" data-view="expiring">Expiring Soon</button>
+        <button class="nav-tab" data-view="category">By Category</button>
+        <button class="nav-tab" data-view="timeline">Timeline</button>
+        <button class="nav-tab" data-view="premium">Premium Tracker</button>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content" id="mainContent">
+        <div class="loading">Loading documents...</div>
+    </main>
+
+    <script>
+        const API_BASE = 'http://localhost:5003/api';
+        let allDocuments = [];
+        let currentView = 'overview';
+
+        // Fetch data on load
+        async function loadData() {
+            try {
+                const [docsRes, statsRes] = await Promise.all([
+                    fetch(`${API_BASE}/documents`),
+                    fetch(`${API_BASE}/stats`)
+                ]);
+
+                allDocuments = await docsRes.json();
+                const stats = await statsRes.json();
+
+                updateStats(stats);
+                updateAlertBanner(stats);
+                renderView('overview');
+            } catch (error) {
+                document.getElementById('mainContent').innerHTML = `
+                    <div class="empty-state">
+                        <h3>⚠️ Could not connect to server</h3>
+                        <p>Make sure the Flask server is running on port 5000</p>
+                        <p style="margin-top: 1rem; font-size: 0.875rem;">Run: <code>python3 server.py</code></p>
+                    </div>
+                `;
+            }
+        }
+
+        // Update stats bar
+        function updateStats(stats) {
+            document.getElementById('statTotal').textContent = stats.total;
+            document.getElementById('statExpiring').textContent = stats.expiring_30_days;
+            document.getElementById('statUrgent').textContent = stats.urgent;
+            document.getElementById('statExpired').textContent = stats.expired;
+        }
+
+        // Update alert banner
+        function updateAlertBanner(stats) {
+            const banner = document.getElementById('alertBanner');
+            if (stats.urgent > 0 || stats.expired > 0) {
+                const messages = [];
+                if (stats.expired > 0) messages.push(`${stats.expired} expired`);
+                if (stats.urgent > 0) messages.push(`${stats.urgent} expiring within 7 days`);
+                banner.textContent = `⚠️ Action Required: ${messages.join(', ')}`;
+                banner.classList.add('show');
+            }
+        }
+
+        // Render current view
+        function renderView(view) {
+            currentView = view;
+            const content = document.getElementById('mainContent');
+
+            switch(view) {
+                case 'overview':
+                    renderOverview(content);
+                    break;
+                case 'expiring':
+                    renderExpiring(content);
+                    break;
+                case 'category':
+                    renderCategory(content);
+                    break;
+                case 'timeline':
+                    renderTimeline(content);
+                    break;
+                case 'premium':
+                    renderPremium(content);
+                    break;
+            }
+        }
+
+        // Overview view
+        function renderOverview(container) {
+            if (allDocuments.length === 0) {
+                container.innerHTML = '<div class="empty-state"><h3>No documents found</h3></div>';
+                return;
+            }
+
+            container.innerHTML = `
+                <h2 class="section-title">All Documents <span class="count">${allDocuments.length}</span></h2>
+                <div class="doc-grid">
+                    ${allDocuments.map(doc => createDocCard(doc)).join('')}
+                </div>
+            `;
+        }
+
+        // Expiring Soon view
+        function renderExpiring(container) {
+            const expiring = allDocuments.filter(d => d.days_to_expiry <= 30);
+
+            if (expiring.length === 0) {
+                container.innerHTML = '<div class="empty-state"><h3>🎉 Nothing expiring soon!</h3><p>All documents are valid for more than 30 days</p></div>';
+                return;
+            }
+
+            container.innerHTML = `
+                <h2 class="section-title">Expiring Within 30 Days <span class="count">${expiring.length}</span></h2>
+                <div class="doc-grid">
+                    ${expiring.sort((a, b) => a.days_to_expiry - b.days_to_expiry).map(doc => createDocCard(doc)).join('')}
+                </div>
+            `;
+        }
+
+        // Category view
+        async function renderCategory(container) {
+            try {
+                const res = await fetch(`${API_BASE}/categories`);
+                const categories = await res.json();
+
+                if (categories.length === 0) {
+                    container.innerHTML = '<div class="empty-state"><h3>No categories found</h3></div>';
+                    return;
+                }
+
+                container.innerHTML = `
+                    <h2 class="section-title">By Category</h2>
+                    ${categories.map(cat => `
+                        <div style="margin-bottom: 2rem;">
+                            <h3 style="margin-bottom: 1rem; color: var(--text-secondary); font-size: 1rem;">${cat}</h3>
+                            <div class="doc-grid" id="cat-${cat}"></div>
+                        </div>
+                    `).join('')}
+                `;
+
+                // Load each category
+                for (const cat of categories) {
+                    const catRes = await fetch(`${API_BASE}/category/${encodeURIComponent(cat)}`);
+                    const docs = await catRes.json();
+                    const catContainer = document.getElementById(`cat-${cat}`);
+                    if (catContainer) {
+                        catContainer.innerHTML = docs.map(doc => createDocCard(doc)).join('');
+                    }
+                }
+            } catch (error) {
+                container.innerHTML = '<div class="empty-state"><h3>Error loading categories</h3></div>';
+            }
+        }
+
+        // Timeline view
+        async function renderTimeline(container) {
+            try {
+                const res = await fetch(`${API_BASE}/timeline`);
+                const timeline = await res.json();
+
+                if (timeline.length === 0) {
+                    container.innerHTML = '<div class="empty-state"><h3>No timeline data</h3></div>';
+                    return;
+                }
+
+                // Group by month
+                const byMonth = {};
+                timeline.forEach(doc => {
+                    const month = new Date(doc.expiry_date).toLocaleDateString('en-US', { year: 'numeric', month: 'long' });
+                    if (!byMonth[month]) byMonth[month] = [];
+                    byMonth[month].push(doc);
+                });
+
+                container.innerHTML = `
+                    <h2 class="section-title">Expiry Timeline</h2>
+                    <div class="timeline">
+                        ${Object.entries(byMonth).map(([month, docs]) => `
+                            <div style="margin-bottom: 2rem;">
+                                <h3 style="margin-bottom: 1rem; color: var(--accent);">${month}</h3>
+                                ${docs.map(doc => `
+                                    <div class="timeline-item ${doc.status.toLowerCase()}">
+                                        <div class="timeline-date">${new Date(doc.expiry_date).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} • ${doc.days_to_expiry} days left</div>
+                                        <div class="timeline-title">${doc.name}</div>
+                                        <div class="timeline-meta">${doc.provider} • ${doc.policy_number}</div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            } catch (error) {
+                container.innerHTML = '<div class="empty-state"><h3>Error loading timeline</h3></div>';
+            }
+        }
+
+        // Premium Tracker view
+        function renderPremium(container) {
+            const total = allDocuments.reduce((sum, doc) => sum + (doc.premium_amount || 0), 0);
+            const monthly = total / 12;
+
+            // Group by category
+            const byCategory = {};
+            allDocuments.forEach(doc => {
+                if (!byCategory[doc.category]) byCategory[doc.category] = 0;
+                byCategory[doc.category] += doc.premium_amount || 0;
+            });
+
+            container.innerHTML = `
+                <h2 class="section-title">Premium Tracker</h2>
+                <div class="doc-grid" style="margin-bottom: 2rem;">
+                    <div class="stat-card">
+                        <div class="stat-value" style="color: var(--accent);">₹${total.toLocaleString('en-IN')}</div>
+                        <div class="stat-label">Total Annual Premium</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" style="color: var(--accent);">₹${Math.round(monthly).toLocaleString('en-IN')}</div>
+                        <div class="stat-label">Monthly Equivalent</div>
+                    </div>
+                </div>
+
+                <h3 style="margin-bottom: 1rem;">Breakdown by Category</h3>
+                <table class="premium-table">
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th>Annual Premium</th>
+                            <th>Monthly</th>
+                            <th>% of Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${Object.entries(byCategory).map(([cat, amount]) => `
+                            <tr>
+                                <td>${cat}</td>
+                                <td>₹${amount.toLocaleString('en-IN')}</td>
+                                <td>₹${Math.round(amount / 12).toLocaleString('en-IN')}</td>
+                                <td>${Math.round((amount / total) * 100)}%</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                    <tfoot>
+                        <tr class="premium-total">
+                            <td>Total</td>
+                            <td>₹${total.toLocaleString('en-IN')}</td>
+                            <td>₹${Math.round(monthly).toLocaleString('en-IN')}</td>
+                            <td>100%</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            `;
+        }
+
+        // Create document card HTML
+        function createDocCard(doc) {
+            const statusClass = doc.status.toLowerCase().replace(' ', '-');
+            const expiryClass = doc.days_to_expiry <= 7 ? 'expiry-urgent' : doc.days_to_expiry <= 30 ? 'expiry-warning' : '';
+
+            return `
+                <div class="doc-card">
+                    <div class="doc-header">
+                        <div>
+                            <div class="doc-name">${doc.name}</div>
+                            <div class="doc-category">${doc.category}</div>
+                        </div>
+                        <span class="status-badge ${statusClass}">${doc.status}</span>
+                    </div>
+
+                    <div class="doc-details">
+                        <div class="doc-row">
+                            <span class="doc-label">Policy Number</span>
+                            <span class="doc-value">${doc.policy_number || 'N/A'}</span>
+                        </div>
+                        <div class="doc-row">
+                            <span class="doc-label">Provider</span>
+                            <span class="doc-value">${doc.provider}</span>
+                        </div>
+                        <div class="doc-row">
+                            <span class="doc-label">Expires On</span>
+                            <span class="doc-value ${expiryClass}">${new Date(doc.expiry_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                        </div>
+                        <div class="doc-row">
+                            <span class="doc-label">Days Left</span>
+                            <span class="doc-value ${expiryClass}">${doc.days_to_expiry} days</span>
+                        </div>
+                        ${doc.premium_amount ? `
+                        <div class="doc-row">
+                            <span class="doc-label">Premium</span>
+                            <span class="doc-value">₹${doc.premium_amount.toLocaleString('en-IN')}</span>
+                        </div>
+                        ` : ''}
+                    </div>
+
+                    <div class="doc-actions">
+                        ${doc.renewal_url ? `<a href="${doc.renewal_url}" target="_blank" class="btn btn-primary">Renew Now</a>` : ''}
+                        ${doc.document_path ? `<a href="/api/pdf/${doc.id}" target="_blank" class="btn btn-secondary">📥 Download PDF</a>` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        // Tab click handlers
+        document.querySelectorAll('.nav-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                renderView(tab.dataset.view);
+            });
+        });
+
+        // Update date on load
+        document.getElementById('lastUpdated').textContent = new Date().toLocaleString('en-IN', { 
+            weekday: 'long', 
+            year: 'numeric', 
+            month: 'long', 
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+
+        // Initialize
+        loadData();
+    </script>
+</body>
+</html>

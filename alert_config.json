@@ -1,0 +1,42 @@
+{
+  "alerts": {
+    "enabled": true,
+    "daily_digest_time": null,
+    "daily_digest_enabled": false,
+    "timezone": "Asia/Calcutta",
+    "recipients": {
+      "telegram": {
+        "enabled": true,
+        "chat_id": "6723710552"
+      },
+      "email": {
+        "enabled": true,
+        "recipients": [
+          {
+            "email": "kavya.p5@ahduni.edu.in",
+            "name": "Kavya Patel",
+            "relation": "self"
+          },
+          {
+            "email": "abhi9824054002@yahoo.com",
+            "name": "Abhishek Patel",
+            "relation": "father"
+          }
+        ]
+      },
+      "whatsapp": {
+        "enabled": false,
+        "note": "Requires WhatsApp Business API setup"
+      }
+    },
+    "triggers": {
+      "urgent_days": 7,
+      "expiring_soon_days": 30,
+      "alert_urgent": true,
+      "alert_expiring_soon": true,
+      "alert_expiry_day": true,
+      "send_daily_digest": false
+    }
+  },
+  "updated": "2026-03-09T20:40:00+05:30"
+}

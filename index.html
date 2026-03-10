@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Documents Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f0f0f;
+            color: #fff;
+            padding: 2rem;
+            line-height: 1.6;
+        }
+        .container { max-width: 1200px; margin: 0 auto; }
+        
+        h1 { font-size: 1.8rem; margin-bottom: 0.5rem; }
+        .subtitle { color: #888; margin-bottom: 2rem; }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        .stat {
+            background: #1a1a1a;
+            padding: 1.5rem;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .stat-value { font-size: 2.5rem; font-weight: 700; }
+        .stat-label { color: #888; font-size: 0.875rem; margin-top: 0.25rem; }
+        .urgent { color: #ef4444; }
+        .expiring { color: #f59e0b; }
+        .active { color: #22c55e; }
+        
+        .alert {
+            background: #ef4444;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 2rem;
+            display: none;
+        }
+        .alert.show { display: block; }
+        
+        .doc-list { display: grid; gap: 1rem; }
+        .doc-card {
+            background: #1a1a1a;
+            padding: 1.5rem;
+            border-radius: 8px;
+            border-left: 4px solid #333;
+        }
+        .doc-card.urgent { border-left-color: #ef4444; }
+        .doc-card.expiring { border-left-color: #f59e0b; }
+        .doc-card.active { border-left-color: #22c55e; }
+        .doc-card.expired { border-left-color: #6b7280; }
+        
+        .doc-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        .doc-name { font-weight: 600; font-size: 1.1rem; }
+        .status-badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .status-badge.urgent { background: rgba(239,68,68,0.2); color: #ef4444; }
+        .status-badge.expiring { background: rgba(245,158,11,0.2); color: #f59e0b; }
+        .status-badge.active { background: rgba(34,197,94,0.2); color: #22c55e; }
+        .status-badge.expired { background: rgba(107,116,128,0.2); color: #9ca3af; }
+        
+        .doc-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+        .doc-detail { font-size: 0.875rem; }
+        .doc-detail-label { color: #888; }
+        .doc-detail-value { font-weight: 500; }
+        .days-warning { color: #f59e0b; }
+        .days-urgent { color: #ef4444; }
+        
+        .doc-actions { display: flex; gap: 0.75rem; }
+        .btn {
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            text-decoration: none;
+            font-size: 0.875rem;
+            font-weight: 500;
+            display: inline-block;
+        }
+        .btn-primary { background: #3b82f6; color: white; }
+        .btn-secondary { background: #333; color: white; border: 1px solid #444; }
+        
+        .refresh-btn {
+            background: #333;
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.875rem;
+            margin-bottom: 2rem;
+        }
+        .refresh-btn:hover { background: #444; }
+        
+        @media (max-width: 768px) {
+            body { padding: 1rem; }
+            .doc-header { flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📄 Document & Expiry Dashboard</h1>
+        <p class="subtitle">Track insurance policies, vehicle documents & compliance records</p>
+        
+        <button class="refresh-btn" onclick="loadData()">🔄 Refresh Data</button>
+        
+        <div class="alert" id="alertBanner"></div>
+        
+        <div class="stats">
+            <div class="stat">
+                <div class="stat-value" id="statTotal">-</div>
+                <div class="stat-label">Total Documents</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value urgent" id="statUrgent">-</div>
+                <div class="stat-label">Urgent (&lt;7 days)</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value expiring" id="statExpiring">-</div>
+                <div class="stat-label">Expiring Soon</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value active" id="statActive">-</div>
+                <div class="stat-label">Active</div>
+            </div>
+        </div>
+        
+        <div class="doc-list" id="docList"></div>
+    </div>
+
+    <script>
+        async function loadData() {
+            try {
+                const response = await fetch('data.json?' + Date.now());
+                const data = await response.json();
+                render(data.documents);
+            } catch (error) {
+                document.getElementById('docList').innerHTML = 
+                    '<div style="text-align:center;padding:4rem;color:#888;">⚠️ Error loading data.json<br><small>Make sure you ran: python3 init_db.py && python3 -c "..." to generate data.json</small></div>';
+            }
+        }
+
+        function render(docs) {
+            const urgent = docs.filter(d => d.status === 'Urgent');
+            const expiring = docs.filter(d => d.status === 'Expiring Soon');
+            const active = docs.filter(d => d.status === 'Active');
+            const expired = docs.filter(d => d.status === 'Expired');
+
+            // Update stats
+            document.getElementById('statTotal').textContent = docs.length;
+            document.getElementById('statUrgent').textContent = urgent.length;
+            document.getElementById('statExpiring').textContent = expiring.length;
+            document.getElementById('statActive').textContent = active.length;
+
+            // Alert banner
+            const alert = document.getElementById('alertBanner');
+            if (urgent.length > 0 || expired.length > 0) {
+                const msgs = [];
+                if (expired.length > 0) msgs.push(`${expired.length} expired`);
+                if (urgent.length > 0) msgs.push(`${urgent.length} urgent`);
+                alert.textContent = `⚠️ Action Required: ${msgs.join(', ')}`;
+                alert.classList.add('show');
+            } else {
+                alert.classList.remove('show');
+            }
+
+            // Render cards
+            const container = document.getElementById('docList');
+            container.innerHTML = docs.map(doc => `
+                <div class="doc-card ${doc.status.toLowerCase().replace(' ', '-')}">
+                    <div class="doc-header">
+                        <div>
+                            <div class="doc-name">${doc.name}</div>
+                            <div style="color:#888;font-size:0.875rem;">${doc.category}</div>
+                        </div>
+                        <span class="status-badge ${doc.status.toLowerCase().replace(' ', '-')}">${doc.status}</span>
+                    </div>
+                    
+                    <div class="doc-details">
+                        <div class="doc-detail">
+                            <div class="doc-detail-label">Policy Number</div>
+                            <div class="doc-detail-value">${doc.policy_number || 'N/A'}</div>
+                        </div>
+                        <div class="doc-detail">
+                            <div class="doc-detail-label">Provider</div>
+                            <div class="doc-detail-value">${doc.provider}</div>
+                        </div>
+                        <div class="doc-detail">
+                            <div class="doc-detail-label">Expires</div>
+                            <div class="doc-detail-value ${doc.days_to_expiry <= 7 ? 'days-urgent' : doc.days_to_expiry <= 30 ? 'days-warning' : ''}">
+                                ${new Date(doc.expiry_date).toLocaleDateString('en-IN', {day:'numeric',month:'short',year:'numeric'})}
+                            </div>
+                        </div>
+                        <div class="doc-detail">
+                            <div class="doc-detail-label">Days Left</div>
+                            <div class="doc-detail-value ${doc.days_to_expiry <= 7 ? 'days-urgent' : doc.days_to_expiry <= 30 ? 'days-warning' : ''}">
+                                ${doc.days_to_expiry} days
+                            </div>
+                        </div>
+                        ${doc.premium_amount ? `
+                        <div class="doc-detail">
+                            <div class="doc-detail-label">Premium</div>
+                            <div class="doc-detail-value">₹${doc.premium_amount.toLocaleString('en-IN')}</div>
+                        </div>
+                        ` : ''}
+                    </div>
+                    
+                    <div class="doc-actions">
+                        ${doc.renewal_url ? `<a href="${doc.renewal_url}" target="_blank" class="btn btn-primary">Renew Now</a>` : ''}
+                        ${doc.document_path ? `<a href="#" onclick="alert('PDF: ${doc.name}\\n\\nLocation: ${doc.document_path}\\n\\nOpen manually from Finder or add to Google Drive for web access');return false;" class="btn btn-secondary">📁 PDF Location</a>` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Load on startup
+        loadData();
+    </script>
+</body>
+</html>
